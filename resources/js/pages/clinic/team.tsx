@@ -315,7 +315,7 @@ function EditMemberModal({
     availableRoles: RoleOption[];
 }) {
     const [isOpen, setIsOpen] = useState(false);
-    const { data, setData, patch, processing, errors, reset } = useForm({
+    const { data, setData, patch, processing, errors } = useForm({
         name: member.name,
         email: member.email,
         role: member.role,

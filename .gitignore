@@ -26,3 +26,7 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Local test and build logs
+/test-failures.txt
+/vite-build.log
