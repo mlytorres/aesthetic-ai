@@ -16,7 +16,7 @@ Clinics receive a rich "pre-op clinical brief" that helps surgeons prepare for c
 
 ### 1. Smart Intake Engine
 
-- **Anatomical 3D Mapping** — patients interact with a 3D body/face model to drop pins on areas of concern
+- **Anatomical 3D Mapping** *(planned, not built yet)* — patients interact with a 3D body/face model to drop pins on areas of concern
 - **Dynamic Branching Quiz** — questions adapt based on the selected procedure (e.g., BMI for BBL, skin laxity for facelifts)
 - **Instant Booking** — high-intent patients can book a paid consultation directly within the intake flow
 
@@ -37,13 +37,18 @@ Clinics receive a rich "pre-op clinical brief" that helps surgeons prepare for c
 
 | Layer | Technology |
 |---|---|
-| Backend | Laravel 12 (PHP) |
-| Frontend | React + Inertia.js |
-| Styling | TailwindCSS |
-| Database | MySQL (multi-tenant, Row-Level Security via Global Scopes) |
-| Cloud / HIPAA | AWS HealthLake or Google Cloud Healthcare API |
-| AI / CV | Medical-grade CV APIs + custom anatomical logic |
-| Auth & Links | HIPAA-compliant Magic Link delivery, time-limited tokens |
+| Backend | Laravel 13 (PHP 8.4+), Fortify auth, Octane, Reverb |
+| Frontend | React 19 + Inertia.js v3 + TypeScript, Wayfinder typed routes |
+| Styling | Tailwind CSS 4 + shadcn/ui |
+| Database | SQLite locally, PostgreSQL in production (multi-tenant via `tenant_id` Global Scopes, plus Postgres RLS on affiliate tables) |
+| Queue | Laravel database queue (`QUEUE_CONNECTION=database`) |
+| PHI storage | AWS S3 with SSE-KMS, private bucket, time-limited signed URLs; PHI columns encrypted with AES-256 |
+| AI / CV | AWS Rekognition (landmarks, photo quality) and OpenAI `gpt-image-1` via `laravel/ai` (result simulations), behind `FEATURE_AI_VISION` |
+| Messaging | Twilio SMS and WhatsApp, Daily.co video consultations |
+| Billing | Stripe via Laravel Cashier |
+| Auth & Links | Magic links with time-limited tokens, Google sign-in (Socialite), 2FA for privileged roles |
+
+> AWS HealthLake / Google Cloud Healthcare API were the original storage plan. They are not used; PHI lives in S3 + KMS on HIPAA-eligible AWS services.
 
 ---
 
@@ -61,7 +66,7 @@ Clinics receive a rich "pre-op clinical brief" that helps surgeons prepare for c
 
 Initial focus: high-volume Miami-area aesthetic clinics (Miami Life, 305 Plastic Surgery, etc.)
 
-**Procedures supported at launch:** Rhinoplasty · Liposuction / Lipo 360 · BBL · Abdomen J-Plasma · Facelift
+**Procedures supported:** see `app/Services/ProcedureRegistry.php` for the full list of body (BBL, Lipo 360, J-Plasma, tummy tuck, breast and more) and face procedures. Each clinic enables its own subset.
 
 ---
 
@@ -69,12 +74,25 @@ Initial focus: high-volume Miami-area aesthetic clinics (Miami Life, 305 Plastic
 
 | Document | Description |
 |---|---|
-| **CRM integration (staff)** | In-app **`/clinic/api-docs`** (authenticated) — CRM `X-Api-Key`, REST v1, outbound webhook HMAC. |
-
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Technical architecture, infrastructure, and security design |
-| [`ROADMAP.md`](./ROADMAP.md) | Development phases, milestones, and timelines |
-| [`presentation.md`](./presentation.md) | Owner / board approval deck — ecosystem enrollment (print with companion product decks) |
+| [`ROADMAP.md`](./ROADMAP.md) | Development phases and what is built so far |
+| [`API.md`](./API.md) / [`INTEGRATIONS.md`](./INTEGRATIONS.md) | REST v1, `X-Api-Key` auth, outbound webhook HMAC |
+| [`SECURITY.md`](./SECURITY.md) | HIPAA controls and their implementation status |
+| [`handbook/`](./handbook/README.md) | Clinic staff user handbook (also in-app at `/help`) |
+| [`docs/`](./docs) | Technical specs, diagrams, sales decks, and `docs/compliance/` legal drafts |
 | [`CLAUDE.md`](./CLAUDE.md) | Project instructions and AI context |
+
+Staff can also read the CRM integration guide in-app at **`/clinic/api-docs`** (authenticated).
+
+## Local Development
+
+```bash
+composer install && npm install
+cp .env.example .env && php artisan key:generate
+php artisan migrate --seed
+composer run dev   # app server, queue worker and Vite
+php artisan test --compact
+```
 
 ---
 

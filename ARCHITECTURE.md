@@ -24,7 +24,7 @@ The platform is a **multi-tenant SaaS application** where each clinic (tenant) o
                          │
 ┌────────────────────────▼────────────────────────────────────┐
 │              Infrastructure & Security Layer                 │
-│     AWS HealthLake / GCP Healthcare  ·  BAA  ·  Audit Log   │
+│        AWS S3 + KMS  ·  Encrypted PHI  ·  BAA  ·  Audit Log │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -34,27 +34,32 @@ The platform is a **multi-tenant SaaS application** where each clinic (tenant) o
 
 ### Backend
 
-- **Framework:** Laravel 12 (PHP 8.3+)
-- **API:** RESTful JSON API + Inertia.js server-side rendering
-- **Queue:** Laravel Horizon (Redis) for async AI job processing
-- **Jobs:** Photo analysis, lead scoring, notification dispatch
+- **Framework:** Laravel 13 (PHP 8.4+), Octane installed
+- **Auth:** Fortify (2FA required for privileged roles), Socialite (Google), magic links
+- **API:** REST v1 (`/api/v1`, `X-Api-Key` + `X-Clinic-ID`) + Inertia.js server-driven pages
+- **Queue:** Laravel database queue (`QUEUE_CONNECTION=database`); `retry_after` is kept above the longest job timeout (`GenerateSimulationJob`, 180s)
+- **Jobs:** photo quality, facial/body landmarks, proportions, recommendations, simulations, lead scoring, notifications, webhooks, usage caps
+- **Realtime:** Reverb (Laravel Echo)
+- **Billing:** Stripe via Cashier, plan limits enforced by middleware
 
 ### Frontend
 
-- **Framework:** React 18 + Inertia.js (no separate SPA build pipeline)
-- **Styling:** TailwindCSS (luxury/premium UI system)
-- **3D Mapping:** Three.js for anatomical model interaction
-- **Mobile Capture:** Custom PWA camera overlay with ghosting/transparency
+- **Framework:** React 19 + Inertia.js v3 + TypeScript, Wayfinder for typed routes
+- **Styling:** Tailwind CSS 4 + shadcn/ui (luxury/premium UI system)
+- **3D Mapping:** *planned, not built* (no Three.js in the bundle yet)
+- **Mobile Capture:** guided photo and webcam capture steps with ghosting overlay
+- **Embeddable widget:** `/widget.js` intake widget for clinic websites
+- **i18n:** English and Spanish
 
 ### Database
 
-- **Engine:** MySQL 8.x with Row-Level Security enforced via Laravel Global Scopes
-- **Multi-Tenancy:** `tenant_id` column on all patient/lead tables; middleware resolves tenant from subdomain
+- **Engine:** SQLite for local development and tests; PostgreSQL in production
+- **Multi-Tenancy:** `tenant_id` column on all patient/lead tables, auto-scoped by a Global Scope; PostgreSQL Row-Level Security policies on affiliate tables (no-op on other drivers)
 - **Migrations:** All schema changes version-controlled via Laravel Migrations
 
 ### AI / Computer Vision
 
-- **Approach:** Hybrid — custom business logic layer wrapping medical-grade third-party CV APIs
+- **Approach:** Hybrid — custom business logic wrapping AWS Rekognition (face landmarks, photo quality) and OpenAI `gpt-image-1` via `laravel/ai` (result simulations). Everything sits behind `FEATURE_AI_VISION`, with placeholder fallbacks when it is off
 - **Photo Analysis:** Face landmark detection, skin laxity estimation, symmetry scoring
 - **Proportion Engine:** Golden Ratio calculation, facial thirds analysis
 - **Procedure Matcher:** Rule-based + ML model that maps visual markers to procedure recommendations
@@ -63,10 +68,10 @@ The platform is a **multi-tenant SaaS application** where each clinic (tenant) o
 
 ## 3. Multi-Tenancy Design
 
-Each clinic is a **tenant** resolved via subdomain (e.g., `miamilife.aestheticai.com`).
+Each clinic is a **tenant** resolved by `TenantMiddleware`: from the subdomain (e.g., `miamilife.symetrihealth.com`, or `{slug}.aesthetic-ai.test` locally), or from the `X-Clinic-ID` header on REST API calls.
 
 ```
-Request → SubdomainTenantMiddleware
+Request → TenantMiddleware (subdomain or X-Clinic-ID)
               → Resolve Tenant from DB
               → Set App::tenant()
               → All Eloquent queries auto-scoped via TenantScope (Global Scope)
@@ -84,18 +89,20 @@ Key principles:
 
 ### Data Storage
 
-- Patient photos and PHI stored exclusively in **AWS HealthLake** or **Google Cloud Healthcare API** (pre-certified HIPAA environments)
-- No PHI ever written to application-layer file storage (no local S3 buckets with plain access)
+- Patient photos stored in a **private S3 bucket with SSE-KMS encryption** (`SecureFileService`); local disk in development
+- PHI columns encrypted at rest with AES-256 (Laravel encrypted casts)
+- Only HIPAA-eligible AWS services are used (RDS, S3, KMS, Rekognition, SES), covered by the AWS BAA
+- AWS HealthLake / GCP Healthcare API were evaluated in the original plan but are **not** used
 
 ### Data Transmission
 
 - Patient records accessed only via **time-limited, signed Magic Links** (expiry: 24–72 hours)
 - All data in transit encrypted via **TLS 1.3**
-- Inbound photo uploads use **direct-to-cloud signed URLs** — never proxied through app servers
+- Photo uploads go through the app (`PhotoController`) and are written straight to encrypted S3; reads use **time-limited signed URLs** or the authenticated photo stream
 
 ### Access Control
 
-- Role-based access: Surgeon · Coordinator · Front Desk · Admin
+- Role-based access: Owner · Admin · Surgeon · Coordinator (plus platform Super Admin)
 - Laravel Policies enforce per-role permissions on every resource
 - All access events written to an immutable **audit log table**
 
@@ -110,7 +117,7 @@ Key principles:
 
 ```
 New Patient Submission
-  → AI Processing Job queued (Redis/Horizon)
+  → AI Processing Job queued (database queue)
   → Photo analysis completes
   → Lead Score computed
   → "New Evaluation Ready" notification dispatched
@@ -123,9 +130,13 @@ New Patient Submission
 
 ## 6. CRM Webhook Integration
 
-The platform exposes outbound webhooks to sync lead data with external CRMs:
+The platform exposes signed outbound webhooks and a REST v1 API so external CRMs can sync lead data (see `API.md` and `INTEGRATIONS.md`):
 
-CRMIntegration MethodNextechREST webhook → patient record creationPatientNowREST webhook → lead intake syncCustom CRMsGeneric webhook payload (configurable per tenant)
+| CRM | Integration Method | Status |
+|---|---|---|
+| Custom CRMs (incl. MiamiLife CRM) | Generic webhook payload with HMAC signature + REST v1 pull | Built |
+| Nextech | Dedicated connector | Planned (generic webhook works today) |
+| PatientNow | Dedicated connector | Planned (generic webhook works today) |
 
 ---
 
@@ -141,12 +152,11 @@ CRMIntegration MethodNextechREST webhook → patient record creationPatientNowRE
 [Laravel App Servers (EC2 / ECS)]
        │               │
        ▼               ▼
-[MySQL RDS]       [Redis (Horizon)]
-                        │
-                        ▼
-              [AI Processing Workers]
-                        │
-                        ▼
-              [AWS HealthLake / GCP Healthcare API]
-                  (HIPAA-certified PHI storage)
+[PostgreSQL RDS]   [Queue workers (database queue)]
+       │               │
+       │               ▼
+       │         [AWS Rekognition · OpenAI · Twilio · Daily · Stripe]
+       ▼
+[S3 private bucket + KMS]
+  (encrypted patient photos)
 ```

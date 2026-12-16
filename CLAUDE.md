@@ -15,8 +15,8 @@ C. The Clinic Dashboard (Multi-Tenant)
 Lead Scoring & Priority Queues: High-value inquiries (like facelifts) are automatically flagged and placed at the top of the coordinator's call list.
 Secure Magic Links: To maintain 100% HIPAA compliance, patient data and photos are never sent via standard email. Instead, the clinic receives a "New Evaluation Ready" notification with a secure link to the encrypted portal.
 3. Technical Architecture & Security
-Modern Tech Stack: Follow your successful Miami Life CRM stack: Laravel (Backend), React/Inertia (Frontend), and TailwindCSS for a premium, luxury UI.
-Infrastructure: Use AWS HealthLake or Google Cloud Healthcare API to ensure data is stored in a pre-certified HIPAA environment.
+Modern Tech Stack: Follow your successful Miami Life CRM stack: Laravel 13 (Backend), React 19 / Inertia v3 (Frontend), and Tailwind CSS 4 for a premium, luxury UI. Exact package versions are listed in the Boost guidelines below.
+Infrastructure: Originally planned on AWS HealthLake or Google Cloud Healthcare API. As built, PHI lives on HIPAA-eligible AWS services: photos in a private S3 bucket with SSE-KMS, PHI columns encrypted with AES-256, PostgreSQL in production (SQLite locally).
 Compliance: You must sign a Business Associate Agreement (BAA) with every clinic to legally protect their patient data.
 4. Market Strategy for Potential Customers
 Your potential leads in Miami (Miami Life, 305 Plastic Surgery, etc.) already handle high volumes of surgical procedures, such as Abdomen J-Plasma and Lipo 360.

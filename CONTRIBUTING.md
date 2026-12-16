@@ -261,10 +261,10 @@ Any context that helps review.
 
 ```bash
 # Prerequisites
-# PHP 8.3, Composer, Node 20+, PostgreSQL 16, Redis
+# PHP 8.4+, Composer, Node 22+ (SQLite works out of the box; PostgreSQL 16 to match production)
 
 # Clone
-git clone https://github.com/your-org/aesthetic-ai
+git clone https://github.com/mlytorres/aesthetic-ai
 cd aesthetic-ai
 
 # Backend
@@ -275,7 +275,6 @@ php artisan key:generate
 # Configure .env:
 # DB_CONNECTION=pgsql
 # DB_DATABASE=aesthetic_ai_dev
-# QUEUE_CONNECTION=redis
 # AWS_* credentials (for S3 and Rekognition)
 
 # Database
@@ -286,14 +285,10 @@ php artisan db:seed
 # Frontend
 npm install
 
-# Start everything (uses concurrently)
-npm run dev:full
+# Start the app server, database queue worker and Vite together
+composer run dev
 # → Laravel dev server: http://localhost:8000
 # → Vite HMR: http://localhost:5173
-# → Horizon dashboard: http://localhost:8000/horizon
-
-# Queue worker (in separate terminal)
-php artisan horizon
 ```
 
 ### Feature Flags (Local)
