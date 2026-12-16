@@ -81,6 +81,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::registerView(fn () => Inertia::render('auth/register', [
             'trialDays' => 14,
+            'appDomain' => parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'aesthetic-ai.test',
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));

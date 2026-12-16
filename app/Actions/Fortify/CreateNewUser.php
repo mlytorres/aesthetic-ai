@@ -64,6 +64,9 @@ class CreateNewUser implements CreatesNewUsers
                 'slug' => $input['slug'],
                 'plan_id' => $starterPlan?->id,
                 'trial_ends_at' => now()->addDays(14),
+                'settings' => [
+                    'onboarding_required' => true,
+                ],
             ]);
 
             return User::create([

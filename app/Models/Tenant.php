@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Laravel\Cashier\Billable;
 
@@ -64,6 +65,16 @@ class Tenant extends Model
         return $this->hasMany(Evaluation::class);
     }
 
+    public function baaExecutions(): HasMany
+    {
+        return $this->hasMany(BaaExecution::class);
+    }
+
+    public function latestBaaExecution(): HasOne
+    {
+        return $this->hasOne(BaaExecution::class)->latestOfMany('signed_at');
+    }
+
     // ─── Helpers ─────────────────────────────────────────────────────────────
 
     /**
@@ -72,6 +83,54 @@ class Tenant extends Model
     public function hasExecutedBaa(): bool
     {
         return $this->baa_signed_at !== null;
+    }
+
+    /**
+     * Whether clinic profile & procedure settings have been configured.
+     */
+    public function isClinicConfigured(): bool
+    {
+        $settings = $this->settings ?? [];
+
+        if ((bool) ($settings['clinic_configured'] ?? false)) {
+            return true;
+        }
+
+        return (bool) ($settings['onboarding_profile_saved'] ?? false)
+            && (bool) ($settings['onboarding_procedures_saved'] ?? false);
+    }
+
+    /**
+     * Whether the clinic explicitly finished the onboarding wizard.
+     */
+    public function isOnboardingFinished(): bool
+    {
+        return ! empty($this->settings['onboarding_completed_at']);
+    }
+
+    /**
+     * Whether the dashboard should auto-redirect this user into the onboarding wizard.
+     *
+     * Only newly self-registered clinics (settings['onboarding_required'] === true)
+     * are redirected, and only until they finish or click "Go to Dashboard for now".
+     */
+    public function shouldAutoRedirectToOnboarding(User $user): bool
+    {
+        if (! $user->isAdmin()) {
+            return false;
+        }
+
+        $settings = $this->settings ?? [];
+
+        if (! (bool) ($settings['onboarding_required'] ?? false)) {
+            return false;
+        }
+
+        if ((bool) ($settings['onboarding_auto_redirect_dismissed'] ?? false)) {
+            return false;
+        }
+
+        return ! $this->isOnboardingFinished();
     }
 
     // ─── Billing helpers ──────────────────────────────────────────────────────

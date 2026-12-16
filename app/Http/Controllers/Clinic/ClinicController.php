@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Clinic;
 use App\Facades\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Models\Procedure;
+use App\Models\User;
+use App\Services\BaaService;
 use App\Support\ContentSecurityPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,10 +20,13 @@ use Inertia\Response;
 
 class ClinicController extends Controller
 {
-    public function edit(): Response
+    public function edit(Request $request, BaaService $baaService): Response
     {
         $tenant = TenantContext::get();
+        $tenant->loadMissing('plan');
         $settings = $tenant->settings ?? [];
+        /** @var User $actor */
+        $actor = $request->user();
 
         return Inertia::render('clinic/settings', [
             'clinic' => [
@@ -48,6 +53,8 @@ class ClinicController extends Controller
                 ->get(['slug', 'label', 'category'])
                 ->map(fn ($p) => ['slug' => $p->slug, 'label' => $p->label, 'category' => $p->category])
                 ->values(),
+            'maxProcedures' => $tenant->plan?->max_procedures !== null ? (int) $tenant->plan->max_procedures : null,
+            'baa' => $baaService->summaryForTenant($tenant, $actor),
         ]);
     }
 

@@ -33,11 +33,16 @@ class SecurityController extends Controller implements HasMiddleware
      */
     public function edit(TwoFactorAuthenticationRequest $request): Response
     {
+        $user = $request->user();
+
         $props = [
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication(),
-            'coordinatorEmailFallbackAvailable' => $request->user() instanceof User
-                && $request->user()->isCoordinator()
+            'coordinatorEmailFallbackAvailable' => $user instanceof User
+                && $user->isCoordinator()
                 && config('security.require_two_factor_for_privileged_tenant_roles', true),
+            'needsOnboarding' => $user instanceof User
+                && $user->tenant !== null
+                && $user->tenant->shouldAutoRedirectToOnboarding($user),
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {

@@ -30,7 +30,11 @@ function generateSlug(value: string): string {
         .slice(0, 50);
 }
 
-export default function Register() {
+interface RegisterProps {
+    appDomain?: string;
+}
+
+export default function Register({ appDomain: configuredDomain }: RegisterProps) {
     const { data, setData, post, processing, errors } = useForm<RegisterFields>(
         {
             clinic_name: '',
@@ -45,7 +49,11 @@ export default function Register() {
     // Once the user manually edits the slug, stop auto-generating from clinic name
     const [slugEdited, setSlugEdited] = useState(false);
 
-    const appDomain = window.location.hostname.replace(/^[^.]+\./, '');
+    const appDomain =
+        configuredDomain ||
+        (window.location.hostname.split('.').length > 2
+            ? window.location.hostname.replace(/^[^.]+\./, '')
+            : window.location.hostname);
 
     function handleClinicNameChange(value: string) {
         setData('clinic_name', value);
@@ -197,6 +205,10 @@ export default function Register() {
                     {processing && <Spinner />}
                     Start 14-day free trial
                 </Button>
+
+                <p className="-mt-3 text-center text-xs text-muted-foreground">
+                    Includes guided clinic setup &amp; instant digital HIPAA BAA.
+                </p>
 
                 <p className="text-center text-xs text-muted-foreground">
                     By signing up you agree to our{' '}

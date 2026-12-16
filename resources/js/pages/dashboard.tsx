@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { Check, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { dashboard } from '@/routes';
 import { index as billingIndex } from '@/routes/clinic/billing';
@@ -7,6 +8,8 @@ import {
     index as evaluationsIndex,
     show as evaluationShow,
 } from '@/routes/evaluations';
+import onboardingRoutes from '@/routes/onboarding';
+import type { BaaBanner, OnboardingSummary } from '@/types/onboarding';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -27,24 +30,13 @@ interface RecentEvaluation {
     patient_name: string | null;
 }
 
-interface OnboardingStep {
-    key: string;
-    label: string;
-    done: boolean;
-    href: string | null;
-}
-
-interface Onboarding {
-    dismissed: boolean;
-    steps: OnboardingStep[];
-}
-
 interface Props {
     stats: DashboardStats;
     recent_evaluations: RecentEvaluation[];
     clinic_name: string;
     trial_days_remaining: number | null;
-    onboarding: Onboarding | null;
+    onboarding: OnboardingSummary | null;
+    baa_banner: BaaBanner | null;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -132,6 +124,7 @@ export default function Dashboard({
     clinic_name,
     trial_days_remaining,
     onboarding,
+    baa_banner,
 }: Props) {
     const [copied, setCopied] = useState(false);
 
@@ -207,80 +200,98 @@ export default function Dashboard({
                         </div>
                     ))}
 
-                {/* Onboarding checklist */}
-                {onboarding && (
-                    <div className="rounded-xl border border-border bg-card p-5">
-                        <div className="mb-4 flex items-start justify-between">
+                {/* Non-blocking HIPAA BAA status banner */}
+                {baa_banner && (
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-3.5">
+                        <div className="flex items-start gap-3">
+                            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
                             <div>
-                                <p className="text-sm font-semibold text-foreground">
-                                    Get started
+                                <p className="text-sm font-semibold text-amber-200">
+                                    HIPAA Business Associate Agreement required
+                                    to unlock patient intake
                                 </p>
-                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Complete these steps to set up your clinic.
+                                <p className="mt-0.5 text-xs text-amber-200/80">
+                                    {baa_banner.can_sign
+                                        ? 'Review and e-sign the digital BAA to activate patient submissions immediately.'
+                                        : 'A verified Clinic Owner must execute the digital HIPAA BAA before patients can submit evaluations.'}
                                 </p>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    router.post('/onboarding/dismiss')
-                                }
-                                className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+                        </div>
+                        {baa_banner.can_sign && (
+                            <Link
+                                href={baa_banner.action_url}
+                                className="shrink-0 rounded-lg bg-amber-400 px-4 py-1.5 text-sm font-semibold text-[#0A0A0F] transition-colors hover:bg-amber-300"
                             >
-                                Dismiss
-                            </button>
+                                Sign HIPAA BAA →
+                            </Link>
+                        )}
+                    </div>
+                )}
+
+                {/* Unified Setup Progress card */}
+                {onboarding && (
+                    <div className="rounded-xl border border-border bg-card p-5">
+                        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <p className="text-sm font-semibold text-foreground">
+                                    Setup Progress ({onboarding.completed_required}
+                                    /{onboarding.total_required} required)
+                                </p>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                    Complete your clinic configuration and
+                                    digital HIPAA BAA to go live.
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <Link
+                                    href={onboarding.wizard_url}
+                                    className="rounded-lg bg-[#0E9E8E] px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0F] transition-colors hover:bg-[#0E9E8E]/90"
+                                >
+                                    Resume Setup →
+                                </Link>
+                                {onboarding.can_dismiss && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            router.post(
+                                                onboardingRoutes.dismiss.url(),
+                                            )
+                                        }
+                                        className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+                                    >
+                                        Dismiss
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                             {onboarding.steps.map((step) => (
-                                <div
+                                <Link
                                     key={step.key}
-                                    className="flex items-center gap-3"
+                                    href={step.href}
+                                    className="flex items-center gap-2.5 rounded-lg border border-border/70 bg-background/40 px-3 py-2 text-xs transition-colors hover:border-[#0E9E8E]/50"
                                 >
-                                    <div
+                                    <span
                                         className={[
-                                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
+                                            'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
                                             step.done
-                                                ? 'border-[#0E9E8E] bg-[#0E9E8E]/20'
-                                                : 'border-border bg-transparent',
+                                                ? 'border-[#0E9E8E] bg-[#0E9E8E]/20 text-[#0E9E8E]'
+                                                : 'border-border text-transparent',
                                         ].join(' ')}
                                     >
-                                        {step.done && (
-                                            <svg
-                                                className="h-3 w-3 text-[#0E9E8E]"
-                                                viewBox="0 0 12 12"
-                                                fill="none"
-                                            >
-                                                <path
-                                                    d="M2 6l3 3 5-5"
-                                                    stroke="currentColor"
-                                                    strokeWidth="1.5"
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                />
-                                            </svg>
-                                        )}
-                                    </div>
-
-                                    {step.href && !step.done ? (
-                                        <Link
-                                            href={step.href}
-                                            className="text-sm text-[#0E9E8E] hover:underline"
-                                        >
-                                            {step.label}
-                                        </Link>
-                                    ) : (
-                                        <span
-                                            className={[
-                                                'text-sm',
-                                                step.done
-                                                    ? 'text-muted-foreground line-through'
-                                                    : 'text-foreground',
-                                            ].join(' ')}
-                                        >
-                                            {step.label}
-                                        </span>
-                                    )}
-                                </div>
+                                        <Check className="h-2.5 w-2.5" />
+                                    </span>
+                                    <span
+                                        className={
+                                            step.done
+                                                ? 'truncate text-muted-foreground line-through'
+                                                : 'truncate font-medium text-foreground'
+                                        }
+                                    >
+                                        {step.label}
+                                    </span>
+                                </Link>
                             ))}
                         </div>
                     </div>

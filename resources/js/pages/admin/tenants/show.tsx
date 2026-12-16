@@ -42,6 +42,18 @@ interface TenantData {
     baa_signed_at: string | null;
     baa_has_document: boolean;
     baa_intake_enforced: boolean;
+    baa_execution: {
+        id: string;
+        baa_version: string;
+        execution_method: string;
+        legal_entity_name: string;
+        signer_name: string;
+        signer_title: string;
+        signer_email: string;
+        signed_at: string;
+        document_status: string;
+        document_sha256: string | null;
+    } | null;
 }
 
 interface User {
@@ -376,6 +388,53 @@ export default function TenantShow({
                                         controls whether this gate is active in each
                                         environment.
                                     </span>
+                                </div>
+                            )}
+
+                            {tenant.baa_execution && (
+                                <div className="mb-4 space-y-1.5 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs">
+                                    <p className="font-semibold text-emerald-300">
+                                        Digital Execution Record (v
+                                        {tenant.baa_execution.baa_version})
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        Entity:{' '}
+                                        <span className="text-foreground">
+                                            {
+                                                tenant.baa_execution
+                                                    .legal_entity_name
+                                            }
+                                        </span>
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        Signer:{' '}
+                                        <span className="text-foreground">
+                                            {tenant.baa_execution.signer_name} (
+                                            {tenant.baa_execution.signer_title})
+                                            &mdash;{' '}
+                                            {tenant.baa_execution.signer_email}
+                                        </span>
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        Method / PDF:{' '}
+                                        <span className="text-foreground">
+                                            {
+                                                tenant.baa_execution
+                                                    .execution_method
+                                            }{' '}
+                                            / {tenant.baa_execution.document_status}
+                                        </span>
+                                    </p>
+                                    {tenant.baa_execution.document_sha256 && (
+                                        <p className="font-mono text-[11px] text-muted-foreground">
+                                            SHA-256:{' '}
+                                            {tenant.baa_execution.document_sha256.slice(
+                                                0,
+                                                16,
+                                            )}
+                                            &hellip;
+                                        </p>
+                                    )}
                                 </div>
                             )}
 

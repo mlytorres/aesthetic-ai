@@ -18,8 +18,16 @@ interface Plan {
     slug: string;
 }
 
+interface PrefillData {
+    name: string;
+    owner_name: string;
+    owner_email: string;
+    demo_request_id: number | null;
+}
+
 interface Props {
     plans: Plan[];
+    prefill?: PrefillData;
 }
 
 const PROCEDURES = [
@@ -37,16 +45,20 @@ interface FormData {
     owner_name: string;
     owner_email: string;
     procedures: string[];
+    demo_request_id: number | null;
 }
 
-export default function CreateTenant({ plans }: Props) {
+export default function CreateTenant({ plans, prefill }: Props) {
+    const initialName = prefill?.name ?? '';
+
     const { data, setData, post, processing, errors } = useForm<FormData>({
-        name: '',
-        slug: '',
+        name: initialName,
+        slug: initialName ? slugify(initialName) : '',
         plan_id: plans[0]?.id ?? '',
-        owner_name: '',
-        owner_email: '',
+        owner_name: prefill?.owner_name ?? '',
+        owner_email: prefill?.owner_email ?? '',
         procedures: ['rhinoplasty'],
+        demo_request_id: prefill?.demo_request_id ?? null,
     });
 
     // Auto-generate slug from name

@@ -11,6 +11,14 @@ class ClinicAccessRequest extends Model
 {
     use HasFactory;
 
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_CONTACTED = 'contacted';
+
+    public const STATUS_PROVISIONED = 'provisioned';
+
+    public const STATUS_DISMISSED = 'dismissed';
+
     protected $fillable = [
         'name',
         'clinic_name',

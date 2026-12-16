@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AffiliatePlatformController;
+use App\Http\Controllers\Admin\DemoRequestAdminController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\PlatformController;
 use App\Http\Controllers\Admin\QuizAdminController;
@@ -114,6 +115,21 @@ Route::middleware(['auth', 'verified', 'privileged.2fa', 'tenant', 'billing.acce
     Route::get('help/{slug}', [HelpController::class, 'show'])->name('help.show');
     Route::post('onboarding/dismiss', [OnboardingController::class, 'dismiss'])->name('onboarding.dismiss');
 
+    // ── Self-serve clinic onboarding wizard & digital BAA — owner & admin ─
+    Route::prefix('onboarding')->name('onboarding.')
+        ->middleware('role:'.implode(',', [User::ROLE_OWNER, User::ROLE_ADMIN]))
+        ->group(function (): void {
+            Route::get('/', [OnboardingController::class, 'show'])->name('show');
+            Route::patch('/profile', [OnboardingController::class, 'saveProfile'])->name('profile.update');
+            Route::patch('/procedures', [OnboardingController::class, 'saveProcedures'])->name('procedures.update');
+            Route::post('/baa', [OnboardingController::class, 'executeBaa'])->name('baa.execute');
+            Route::post('/baa/retry-document', [OnboardingController::class, 'retryBaaDocument'])->name('baa.retry');
+            Route::get('/baa/download', [OnboardingController::class, 'downloadBaa'])->name('baa.download');
+            Route::post('/team', [OnboardingController::class, 'inviteTeamMember'])->name('team.store');
+            Route::post('/skip', [OnboardingController::class, 'skipToDashboard'])->name('skip');
+            Route::post('/complete', [OnboardingController::class, 'complete'])->name('complete');
+        });
+
     // ── Session keepalive (HIPAA inactivity timer) ────────────────────────
     Route::get('keepalive', fn () => response()->noContent())->name('keepalive');
 
@@ -190,6 +206,8 @@ Route::middleware(['auth', 'verified', 'privileged.2fa', 'tenant', 'billing.acce
             Route::patch('/settings', [ClinicController::class, 'update'])->name('settings.update');
             Route::post('/settings/logo', [ClinicController::class, 'uploadLogo'])->name('settings.logo.upload');
             Route::delete('/settings/logo', [ClinicController::class, 'deleteLogo'])->name('settings.logo.delete');
+            Route::get('/settings/baa/download', [OnboardingController::class, 'downloadBaa'])->name('settings.baa.download');
+            Route::post('/settings/baa/retry', [OnboardingController::class, 'retryBaaDocument'])->name('settings.baa.retry');
 
             Route::get('/team', [TeamController::class, 'index'])->name('team.index');
             Route::post('/team', [TeamController::class, 'store'])->name('team.store');
@@ -321,6 +339,11 @@ Route::middleware(['auth', 'super-admin', 'super-admin.2fa'])->prefix('admin')->
 
     // ── Global Affiliate Audit ───────────────────────────────────────────
     Route::get('/affiliates', [AffiliatePlatformController::class, 'index'])->name('affiliates.index');
+
+    // ── Demo Requests Inbox ──────────────────────────────────────────────
+    Route::get('/demo-requests', [DemoRequestAdminController::class, 'index'])->name('demo-requests.index');
+    Route::patch('/demo-requests/{clinicAccessRequest}/status', [DemoRequestAdminController::class, 'updateStatus'])
+        ->name('demo-requests.status.update');
 
     Route::prefix('tenants')->name('tenants.')->group(function (): void {
         Route::get('/', [TenantAdminController::class, 'index'])->name('index');

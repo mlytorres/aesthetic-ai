@@ -1,4 +1,12 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import {
+    CheckCircle2,
+    Download,
+    Loader2,
+    RefreshCw,
+    Shield,
+    ShieldAlert,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -9,6 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import settings, { update } from '@/routes/clinic/settings';
+import onboarding from '@/routes/onboarding';
+import type { BaaSummary } from '@/types/onboarding';
 
 interface AvailableProcedure {
     slug: string;
@@ -38,9 +48,15 @@ interface Props {
         logo_url: string | null;
     };
     availableProcedures: AvailableProcedure[];
+    maxProcedures: number | null;
+    baa: BaaSummary;
 }
 
-export default function ClinicSettings({ clinic, availableProcedures }: Props) {
+export default function ClinicSettings({
+    clinic,
+    availableProcedures,
+    baa,
+}: Props) {
     const { data, setData, patch, processing, errors } =
         useForm<ClinicFormData>({
             name: clinic.name,
@@ -812,6 +828,160 @@ export default function ClinicSettings({ clinic, availableProcedures }: Props) {
                         </Button>
                     </div>
                 </form>
+
+                {/* HIPAA Compliance & Business Associate Agreement */}
+                <div className="rounded-lg border border-sidebar-border/50 bg-card p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                                <Shield className="h-4 w-4 text-[#C9A84C]" />
+                                HIPAA Compliance &amp; Business Associate
+                                Agreement
+                            </h3>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                An executed Business Associate Agreement (BAA)
+                                is required to accept live patient intake
+                                submissions.
+                            </p>
+                        </div>
+
+                        {baa.executed ? (
+                            <Badge className="bg-emerald-500/15 text-emerald-400">
+                                <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                                Executed
+                            </Badge>
+                        ) : (
+                            <Badge className="bg-amber-500/15 text-amber-400">
+                                <ShieldAlert className="mr-1 h-3.5 w-3.5" />
+                                Action Required
+                            </Badge>
+                        )}
+                    </div>
+
+                    {baa.executed && baa.execution ? (
+                        <div className="mt-5 space-y-4">
+                            <div className="grid gap-3 rounded-lg border border-sidebar-border/50 bg-background/60 p-4 text-xs sm:grid-cols-2">
+                                <div>
+                                    <p className="text-muted-foreground">
+                                        Legal Entity
+                                    </p>
+                                    <p className="mt-0.5 font-medium text-foreground">
+                                        {baa.execution.legal_entity_name ??
+                                            clinic.name}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-muted-foreground">
+                                        Version &amp; Method
+                                    </p>
+                                    <p className="mt-0.5 font-medium text-foreground">
+                                        v{baa.execution.baa_version} (
+                                        {baa.execution.execution_method ===
+                                        'digital'
+                                            ? 'Digital ESIGN'
+                                            : 'Manual Upload'}
+                                        )
+                                    </p>
+                                </div>
+                                {baa.execution.signer_name && (
+                                    <div>
+                                        <p className="text-muted-foreground">
+                                            Authorized Signer
+                                        </p>
+                                        <p className="mt-0.5 font-medium text-foreground">
+                                            {baa.execution.signer_name}
+                                            {baa.execution.signer_title
+                                                ? ` (${baa.execution.signer_title})`
+                                                : ''}
+                                        </p>
+                                    </div>
+                                )}
+                                {baa.baa_signed_date && (
+                                    <div>
+                                        <p className="text-muted-foreground">
+                                            Signed Date
+                                        </p>
+                                        <p className="mt-0.5 font-medium text-foreground">
+                                            {baa.baa_signed_date}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3">
+                                {baa.execution.has_document ? (
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                    >
+                                        <a href={settings.baa.download.url()}>
+                                            <Download className="mr-1.5 h-3.5 w-3.5" />
+                                            Download Executed BAA PDF
+                                        </a>
+                                    </Button>
+                                ) : baa.execution.document_status ===
+                                  'failed' ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                            router.post(
+                                                settings.baa.retry.url(),
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                                        Retry PDF Generation
+                                    </Button>
+                                ) : (
+                                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C9A84C]" />
+                                        <span>
+                                            Generating countersigned PDF...
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                                router.reload({ only: ['baa'] })
+                                            }
+                                        >
+                                            Refresh
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+                            <p className="text-xs text-amber-200/90">
+                                {baa.can_sign
+                                    ? 'Execute your standard HIPAA BAA electronically in seconds to unlock patient intake.'
+                                    : 'A verified Clinic Owner must execute the digital HIPAA BAA before intake submissions are accepted.'}
+                            </p>
+                            {baa.can_sign && (
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    className="bg-[#C9A84C] font-semibold text-[#0A0A0F] hover:bg-[#C9A84C]/90"
+                                >
+                                    <Link
+                                        href={onboarding.show.url({
+                                            query: { step: 'baa' },
+                                        })}
+                                    >
+                                        Execute Digital BAA →
+                                    </Link>
+                                </Button>
+                            )}
+                        </div>
+                    )}
+                </div>
             </div>
         </>
     );

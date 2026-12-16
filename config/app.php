@@ -123,4 +123,6 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'demo_notify_email' => env('DEMO_REQUEST_NOTIFY_EMAIL', env('MAIL_FROM_ADDRESS')),
+
 ];

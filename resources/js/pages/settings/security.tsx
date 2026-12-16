@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
 import SettingsLayout from '@/layouts/settings/layout';
+import onboarding from '@/routes/onboarding';
 import { edit } from '@/routes/security';
 import { disable, enable } from '@/routes/two-factor';
 
@@ -18,6 +19,7 @@ type Props = {
     requiresConfirmation?: boolean;
     twoFactorEnabled?: boolean;
     coordinatorEmailFallbackAvailable?: boolean;
+    needsOnboarding?: boolean;
 };
 
 export default function Security({
@@ -25,6 +27,7 @@ export default function Security({
     requiresConfirmation = false,
     twoFactorEnabled = false,
     coordinatorEmailFallbackAvailable = false,
+    needsOnboarding = false,
 }: Props) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
@@ -161,6 +164,24 @@ export default function Security({
                     />
                     {twoFactorEnabled ? (
                         <div className="flex flex-col items-start justify-start space-y-4">
+                            {needsOnboarding && (
+                                <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
+                                    <p className="text-sm font-medium text-emerald-200">
+                                        Two-factor authentication is active —
+                                        continue setting up your clinic.
+                                    </p>
+                                    <Button
+                                        asChild
+                                        size="sm"
+                                        className="bg-[#0E9E8E] font-semibold text-[#0A0A0F] hover:bg-[#0E9E8E]/90"
+                                    >
+                                        <Link href={onboarding.show.url()}>
+                                            Continue to Clinic Onboarding →
+                                        </Link>
+                                    </Button>
+                                </div>
+                            )}
+
                             <p className="text-sm text-muted-foreground">
                                 You will be prompted for a secure, random pin
                                 during login, which you can retrieve from the

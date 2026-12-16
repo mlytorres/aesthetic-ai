@@ -8,16 +8,23 @@ use App\Facades\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Models\Evaluation;
 use App\Models\User;
+use App\Services\OnboardingService;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index(): Response
+    public function index(OnboardingService $onboardingService): Response|RedirectResponse
     {
         $tenant = TenantContext::get();
+        $user = Auth::user();
+
+        if ($user instanceof User && $tenant->shouldAutoRedirectToOnboarding($user)) {
+            return redirect()->route('onboarding.show');
+        }
 
         // ── Stats ──────────────────────────────────────────────────────────────
         $todayStart = Carbon::today();
@@ -80,61 +87,16 @@ class DashboardController extends Controller
             }
         }
 
-        // ── Onboarding checklist ───────────────────────────────────────────────
-        // Shown to new clinics until all steps are complete or they dismiss it.
-        $onboardingDismissed = (bool) ($tenant->settings['onboarding_dismissed'] ?? false);
-
-        $hasTeamMember = $tenant->users()
-            ->where('role', '!=', User::ROLE_OWNER)
-            ->exists();
-
-        $hasEvaluation = Evaluation::exists();
-
-        $onboarding = $onboardingDismissed ? null : [
-            'dismissed' => false,
-            'steps' => [
-                [
-                    'key' => 'verified',
-                    'label' => 'Verify your email',
-                    'done' => (bool) Auth::user()?->hasVerifiedEmail(),
-                    'href' => null,
-                ],
-                [
-                    'key' => 'settings',
-                    'label' => 'Configure clinic settings',
-                    'done' => (bool) ($tenant->settings['clinic_configured'] ?? false),
-                    'href' => '/clinic/settings',
-                ],
-                [
-                    'key' => 'team',
-                    'label' => 'Invite a team member',
-                    'done' => $hasTeamMember,
-                    'href' => $hasTeamMember ? null : '/clinic/team',
-                ],
-                [
-                    'key' => 'evaluation',
-                    'label' => 'Receive your first evaluation',
-                    'done' => $hasEvaluation,
-                    'href' => $hasEvaluation ? null : null,
-                ],
-            ],
-        ];
-
-        // Hide the checklist if all steps are complete.
-        if ($onboarding !== null) {
-            $allDone = collect($onboarding['steps'])->every(fn ($s) => $s['done']);
-
-            if ($allDone) {
-                $onboarding = null;
-            }
-        }
+        // ── Onboarding progress & BAA banner ──────────────────────────────────
+        $actor = $user instanceof User ? $user : null;
 
         return Inertia::render('dashboard', [
             'clinic_name' => $tenant->name,
             'stats' => $stats,
             'recent_evaluations' => $recent,
             'trial_days_remaining' => $trialDaysRemaining,
-            'onboarding' => $onboarding,
+            'onboarding' => $onboardingService->dashboardSummary($tenant, $actor),
+            'baa_banner' => $onboardingService->baaBanner($tenant, $actor),
         ]);
     }
 }

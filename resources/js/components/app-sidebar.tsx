@@ -5,6 +5,7 @@ import {
     Building2,
     ClipboardList,
     CreditCard,
+    Inbox,
     LayoutGrid,
     ScrollText,
     Settings,
@@ -183,6 +184,7 @@ function NavAdmin() {
     const items: NavItem[] = [
         { title: 'Overview', href: '/admin', icon: LayoutGrid },
         { title: 'Tenants', href: '/admin/tenants', icon: Building2 },
+        { title: 'Demo Requests', href: '/admin/demo-requests', icon: Inbox },
         { title: 'Quiz Editor', href: '/admin/quizzes', icon: HelpCircle },
         { title: 'Audit Log', href: '/admin/audit-log', icon: ScrollText },
     ];
